@@ -1,0 +1,26 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      # вшивает библиотеку C++ внутрь exe, чтобы на ПК ничего не ставить
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build
+        shell: pwsh
+        run: |
+          $toml = Get-ChildItem -Recurse -Filter Cargo.toml | Select-Object -First 1
+          Set-Location $toml.DirectoryName
+          cargo test --release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE/out" | Out-Null
+          Copy-Item target/release/matrix_player.exe "$env:GITHUB_WORKSPACE/out/MatrixPlayer.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatrixPlayer
+          path: out/MatrixPlayer.exe
+          if-no-files-found: error
