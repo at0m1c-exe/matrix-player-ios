@@ -1,0 +1,2 @@
+cargo:rerun-if-changed=assets/app.res
+cargo:rustc-link-arg-bins=C:\Users\nelso\Desktop\matrix_player_v9_7_ios/assets/app.res

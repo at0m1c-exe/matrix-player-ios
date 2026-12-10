@@ -13,6 +13,8 @@ final class AudioHost {
     private var lastMs: UInt32 = 0
     private(set) var finishedFlag = false
     private var levelValue: Float = 0
+    private var volumeValue: Float = 0.8
+    private var tapInstalled = false
     static let freqs: [Float] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 
     init() {
@@ -25,15 +27,7 @@ final class AudioHost {
             band.gain = 0
             band.bypass = false
         }
-        engine.mainMixerNode.outputVolume = 0.8
-        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
-            guard let ch = buffer.floatChannelData?[0] else { return }
-            let n = Int(buffer.frameLength)
-            var sum: Float = 0
-            for i in 0..<n { sum += ch[i] * ch[i] }
-            let rms = n > 0 ? (sum / Float(n)).squareRoot() : 0
-            self?.levelValue = min(1, rms * 4)
-        }
+        // сначала звуковая сессия, иначе у движка нет верного формата вывода и он вылетает
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
@@ -72,7 +66,23 @@ final class AudioHost {
         engine.connect(eq, to: engine.mainMixerNode, format: format)
         engine.prepare()
         do { try engine.start() } catch { return -1 }
+        engine.mainMixerNode.outputVolume = volumeValue
+        installTapOnce()
         return Int64(Double(f.length) / format.sampleRate * 1000)
+    }
+
+    /// Измеритель громкости для анимации; ставится, когда движок уже запущен.
+    private func installTapOnce() {
+        if tapInstalled { return }
+        tapInstalled = true
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let ch = buffer.floatChannelData?[0] else { return }
+            let n = Int(buffer.frameLength)
+            var sum: Float = 0
+            for i in 0..<n { sum += ch[i] * ch[i] }
+            let rms = n > 0 ? (sum / Float(n)).squareRoot() : 0
+            self?.levelValue = min(1, rms * 4)
+        }
     }
 
     private func frame(forMs ms: UInt32) -> AVAudioFramePosition {
@@ -142,7 +152,10 @@ final class AudioHost {
         return v
     }
 
-    func setVolume(_ v: UInt32) { engine.mainMixerNode.outputVolume = Float(min(v, 100)) / 100 }
+    func setVolume(_ v: UInt32) {
+        volumeValue = Float(min(v, 100)) / 100
+        if engine.isRunning { engine.mainMixerNode.outputVolume = volumeValue }
+    }
     var level: Float { levelValue }
 
     func setEqualizer(_ gains: UnsafePointer<Int8>) {

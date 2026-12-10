@@ -4,7 +4,7 @@ use crate::dsp;
 use crate::tags::{self, Tags};
 use std::path::{Path, PathBuf};
 
-pub const VERSION: &str = "0.9.7";
+pub const VERSION: &str = "0.9.8";
 pub const STAGE: &str = "АЛЬФА";
 
 pub trait Audio {
