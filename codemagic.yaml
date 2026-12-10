@@ -1,0 +1,25 @@
+workflows:
+  ios-ipa:
+    name: Matrix Player IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Установка Rust
+        script: |
+          if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          source "$HOME/.cargo/env"
+          rustc --version
+      - name: Тесты
+        script: |
+          source "$HOME/.cargo/env"
+          cargo test --release
+      - name: Сборка IPA (без подписи, для AltStore)
+        script: |
+          source "$HOME/.cargo/env"
+          bash ios/build_ipa.sh
+    artifacts:
+      - out/MatrixPlayer.ipa
